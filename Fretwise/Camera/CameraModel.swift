@@ -13,6 +13,8 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
     @Published private(set) var hands: [HandJoints] = []
     @Published private(set) var imageSize = CGSize(width: 720, height: 1280)
     @Published private(set) var status: Status = .idle
+    /// Picture rotation in degrees (0, 90, 180 or 270). Tap the rotate button if the picture is turned.
+    @Published private(set) var rotation: Double = CameraModel.storedRotation
 
     let session = AVCaptureSession()
     private let sessionQueue = DispatchQueue(label: "camera.session")
@@ -22,6 +24,7 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
         request.maximumHandCount = 2
         return request
     }()
+    private var videoOutput: AVCaptureVideoDataOutput?
     private var configured = false
     private var frameCount = 0
 
@@ -38,6 +41,24 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
             }
         default:
             status = .denied
+        }
+    }
+
+    private static let rotationKey = "cameraRotation"
+    private static var storedRotation: Double {
+        // 270 is upright for a front camera held in portrait on current iPhones.
+        Double(UserDefaults.standard.object(forKey: rotationKey) as? Int ?? 270)
+    }
+
+    /// Turns the picture a quarter turn. Preview and hand tracking turn together.
+    func rotate() {
+        let next = (Int(rotation) + 90) % 360
+        UserDefaults.standard.set(next, forKey: CameraModel.rotationKey)
+        rotation = Double(next)
+        sessionQueue.async { [weak self] in
+            guard let self, let connection = self.videoOutput?.connection(with: .video),
+                  connection.isVideoRotationAngleSupported(CGFloat(next)) else { return }
+            connection.videoRotationAngle = CGFloat(next)
         }
     }
 
@@ -85,11 +106,13 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
         output.setSampleBufferDelegate(self, queue: videoQueue)
         guard session.canAddOutput(output) else { return false }
         session.addOutput(output)
+        videoOutput = output
 
         // Upright and mirrored, so the frames match what you see on screen.
         if let connection = output.connection(with: .video) {
-            if connection.isVideoRotationAngleSupported(90) {
-                connection.videoRotationAngle = 90
+            let angle = CGFloat(CameraModel.storedRotation)
+            if connection.isVideoRotationAngleSupported(angle) {
+                connection.videoRotationAngle = angle
             }
             if connection.isVideoMirroringSupported {
                 connection.automaticallyAdjustsVideoMirroring = false
@@ -139,6 +162,7 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
 struct CameraPreview: UIViewRepresentable {
     let session: AVCaptureSession
     let status: CameraModel.Status
+    let rotation: Double
 
     final class PreviewView: UIView {
         override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
@@ -159,9 +183,9 @@ struct CameraPreview: UIViewRepresentable {
     func updateUIView(_ view: PreviewView, context: Context) {
         // The connection only exists once the session is set up, so check on every update.
         if let connection = view.previewLayer.connection,
-           connection.isVideoRotationAngleSupported(90),
-           connection.videoRotationAngle != 90 {
-            connection.videoRotationAngle = 90
+           connection.isVideoRotationAngleSupported(CGFloat(rotation)),
+           connection.videoRotationAngle != CGFloat(rotation) {
+            connection.videoRotationAngle = CGFloat(rotation)
         }
     }
 }

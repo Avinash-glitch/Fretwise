@@ -70,6 +70,9 @@ struct TunerView: View {
                 if audio.permissionDenied { MicrophoneDeniedBanner() }
 
                 TuningButton(showPicker: $showPicker)
+                Text("Engine: \(audio.usingAudioKit ? "AudioKit" : "Built-in")")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
 
                 Spacer()
 
@@ -91,6 +94,20 @@ struct TunerView: View {
                             Button("Raise to \(Int(a4) + 1) Hz") { a4 = min(450, a4 + 1) }
                             Button("Lower to \(Int(a4) - 1) Hz") { a4 = max(430, a4 - 1) }
                             Button("Reset to 440 Hz") { a4 = 440 }
+                        }
+                        Section("Pitch engine") {
+                            Button {
+                                audio.engineKind = .builtIn
+                            } label: {
+                                Label("Built-in (YIN)", systemImage: audio.engineKind == .builtIn ? "checkmark" : "circle")
+                            }
+                            Button {
+                                audio.engineKind = .audioKit
+                            } label: {
+                                Label(AudioInput.audioKitAvailable ? "AudioKit" : "AudioKit (package not added)",
+                                      systemImage: audio.engineKind == .audioKit ? "checkmark" : "circle")
+                            }
+                            .disabled(!AudioInput.audioKitAvailable)
                         }
                         Button("Clear ticks") { tunedStrings = [] }
                     } label: {

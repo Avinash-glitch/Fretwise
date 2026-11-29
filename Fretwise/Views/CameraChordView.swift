@@ -24,7 +24,7 @@ struct CameraChordView: View {
                 GeometryReader { geo in
                     let rect = videoRect(in: geo.size)
                     ZStack {
-                        CameraPreview(session: camera.session, status: camera.status)
+                        CameraPreview(session: camera.session, status: camera.status, rotation: camera.rotation)
                         Canvas { context, _ in
                             draw(in: context, rect: rect)
                         }
@@ -45,6 +45,14 @@ struct CameraChordView: View {
             .navigationTitle("Camera")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        camera.rotate()
+                    } label: {
+                        Image(systemName: "rotate.right")
+                    }
+                    .accessibilityLabel("Rotate picture")
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(calibrating ? "Cancel" : "Calibrate") {
                         if calibrating {
@@ -54,7 +62,6 @@ struct CameraChordView: View {
                             startCalibration()
                         }
                     }
-                    .disabled(calibrating && calibration == nil)
                 }
             }
         }

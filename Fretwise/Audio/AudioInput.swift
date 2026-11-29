@@ -6,6 +6,17 @@ import Accelerate
 final class AudioInput: ObservableObject {
     enum Mode { case strings, drums }
 
+    /// Which pitch tracker listens. AudioKit needs its packages added to the project.
+    enum Engine: String { case builtIn, audioKit }
+
+    static var audioKitAvailable: Bool {
+        #if canImport(AudioKit) && canImport(SoundpipeAudioKit)
+        return true
+        #else
+        return false
+        #endif
+    }
+
     struct DrumHit: Equatable {
         let id: Int
         let frequency: Double
@@ -16,7 +27,34 @@ final class AudioInput: ObservableObject {
     @Published private(set) var isRunning = false
     @Published private(set) var permissionDenied = false
     @Published private(set) var lastHit: DrumHit?
-    @Published var mode: Mode = .strings { didSet { configure() } }
+    @Published private(set) var usingAudioKit = false
+    @Published var engineKind: Engine = Engine(rawValue: UserDefaults.standard.string(forKey: "pitchEngine") ?? "") ?? .builtIn {
+        didSet {
+            UserDefaults.standard.set(engineKind.rawValue, forKey: "pitchEngine")
+            restartIfEngineChanged()
+        }
+    }
+    @Published var mode: Mode = .strings {
+        didSet {
+            configure()
+            restartIfEngineChanged()
+        }
+    }
+
+    /// AudioKit is only used for strings, and only when it is installed.
+    private var wantsAudioKit: Bool {
+        engineKind == .audioKit && mode == .strings && AudioInput.audioKitAvailable
+    }
+
+    private func restartIfEngineChanged() {
+        guard isRunning, usingAudioKit != wantsAudioKit else { return }
+        stop()
+        start()
+    }
+
+    #if canImport(AudioKit) && canImport(SoundpipeAudioKit)
+    private var kit: AudioKitPitchSource?
+    #endif
 
     private let engine = AVAudioEngine()
     private let analysisSize = 4096
@@ -46,6 +84,7 @@ final class AudioInput: ObservableObject {
                 guard let self else { return }
                 if granted {
                     self.permissionDenied = false
+                    if self.wantsAudioKit, self.startAudioKit() { return }
                     self.startEngine()
                 } else {
                     self.permissionDenied = true
@@ -55,6 +94,18 @@ final class AudioInput: ObservableObject {
     }
 
     func stop() {
+        #if canImport(AudioKit) && canImport(SoundpipeAudioKit)
+        if let kit {
+            kit.stop()
+            self.kit = nil
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            usingAudioKit = false
+            isRunning = false
+            frequency = nil
+            level = 0
+            return
+        }
+        #endif
         guard engine.isRunning else { return }
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
@@ -62,6 +113,37 @@ final class AudioInput: ObservableObject {
         isRunning = false
         frequency = nil
         level = 0
+    }
+
+    /// Returns false if AudioKit isn't installed or failed to start, so the built-in tracker can take over.
+    private func startAudioKit() -> Bool {
+        #if canImport(AudioKit) && canImport(SoundpipeAudioKit)
+        let source = AudioKitPitchSource()
+        source.onPitch = { [weak self] pitch, amp in
+            DispatchQueue.main.async { self?.handleAudioKit(pitch: pitch, amp: amp) }
+        }
+        do {
+            try source.start()
+            kit = source
+            usingAudioKit = true
+            isRunning = true
+            return true
+        } catch {
+            print("AudioKit error: \(error)")
+            return false
+        }
+        #else
+        return false
+        #endif
+    }
+
+    private func handleAudioKit(pitch: Float, amp: Float) {
+        level = amp
+        if amp > 0.01, pitch > 30, pitch < 1500 {
+            frequency = Double(pitch)
+        } else if amp <= 0.01 {
+            frequency = nil
+        }
     }
 
     private func startEngine() {

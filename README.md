@@ -63,3 +63,14 @@ Fretwise/
 ```
 
 Everything runs on the phone. Nothing is recorded or sent anywhere.
+
+## Optional: AudioKit pitch tracker
+
+The app has its own tracker and can also use AudioKit's. To enable AudioKit:
+
+1. In Xcode: File → Add Package Dependencies.
+2. Add `https://github.com/AudioKit/AudioKit` (Up to Next Major from 5.6.0), with the **AudioKit** product added to the **Fretwise** target.
+3. Add `https://github.com/AudioKit/SoundpipeAudioKit` the same way, with the **SoundpipeAudioKit** product added to **Fretwise**.
+4. Build. On the Tuner tab, open the sliders menu (top right) → Pitch engine → AudioKit. The line under the tuning name shows which engine is listening.
+
+Without the packages the app builds as normal and the AudioKit option stays greyed out.
