@@ -22,6 +22,19 @@ struct TuningEditorView: View {
                 }
 
                 Section {
+                    HStack {
+                        Button("Down a semitone") { shift(-1) }
+                        Spacer()
+                        Button("Up a semitone") { shift(1) }
+                    }
+                    .buttonStyle(.borderless)
+                } header: {
+                    Text("Move every string together")
+                } footer: {
+                    Text("Handy for tuning a whole shape to a new key, e.g. Standard down to B.")
+                }
+
+                Section {
                     ForEach(0..<draft.notes.count, id: \.self) { index in
                         Stepper(value: note(at: index), in: 16...76) {
                             HStack {
@@ -59,6 +72,12 @@ struct TuningEditorView: View {
                 }
             }
         }
+    }
+
+    private func shift(_ amount: Int) {
+        let moved = draft.notes.map { $0 + amount }
+        guard moved.allSatisfy({ (16...76).contains($0) }) else { return }
+        draft.notes = moved
     }
 
     private func safeNote(_ index: Int) -> Int {

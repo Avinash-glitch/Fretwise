@@ -53,12 +53,14 @@ struct TunerView: View {
     @State private var manualString: Int?
     @State private var tunedStrings: Set<Int> = []
     @State private var inTuneSince: Date?
-    @State private var editing: Tuning?
+    @State private var showPicker = false
+    /// The last note heard. It stays on screen until the next pluck.
+    @State private var heldFrequency: Double?
 
     private var tuning: Tuning { tunings.selected }
 
     private var reading: TunerReading? {
-        guard let frequency = audio.frequency else { return nil }
+        guard let frequency = heldFrequency else { return nil }
         return TunerReading(frequency: frequency, tuning: tuning, manualString: manualString, a4: a4)
     }
 
@@ -67,11 +69,11 @@ struct TunerView: View {
             VStack(spacing: 20) {
                 if audio.permissionDenied { MicrophoneDeniedBanner() }
 
-                TuningMenu(editing: $editing)
+                TuningButton(showPicker: $showPicker)
 
                 Spacer()
 
-                ReadingDisplay(reading: reading, tuning: tuning)
+                ReadingDisplay(reading: reading, tuning: tuning, isLive: audio.frequency != nil)
 
                 Spacer()
 
@@ -96,21 +98,26 @@ struct TunerView: View {
                     }
                 }
             }
-            .sheet(item: $editing) { tuning in
-                TuningEditorView(draft: tuning)
+            .sheet(isPresented: $showPicker) {
+                TuningPickerView()
             }
         }
         .onAppear { audio.mode = .strings }
         .onChange(of: tunings.selectedID) {
             manualString = nil
             tunedStrings = []
+            heldFrequency = nil
         }
-        .onChange(of: audio.frequency) { trackInTune() }
+        .onChange(of: manualString) { heldFrequency = nil }
+        .onChange(of: audio.frequency) {
+            if let frequency = audio.frequency { heldFrequency = frequency }
+            trackInTune()
+        }
     }
 
     /// A string counts as tuned after it has been in tune for just over half a second.
     private func trackInTune() {
-        guard let reading, reading.advice == .inTune else {
+        guard audio.frequency != nil, let reading, reading.advice == .inTune else {
             inTuneSince = nil
             return
         }
@@ -126,50 +133,13 @@ struct TunerView: View {
 
 // MARK: - Pieces
 
-private struct TuningMenu: View {
+private struct TuningButton: View {
     @EnvironmentObject private var tunings: TuningStore
-    @Binding var editing: Tuning?
+    @Binding var showPicker: Bool
 
     var body: some View {
-        Menu {
-            Section("Guitar & bass") {
-                ForEach(Tuning.builtIn) { tuning in
-                    Button {
-                        tunings.selectedID = tuning.id
-                    } label: {
-                        Text("\(tuning.name)  ·  \(tuning.shortName)")
-                    }
-                }
-            }
-            if !tunings.custom.isEmpty {
-                Section("My tunings") {
-                    ForEach(tunings.custom) { tuning in
-                        Button("\(tuning.name)  ·  \(tuning.shortName)") {
-                            tunings.selectedID = tuning.id
-                        }
-                    }
-                }
-            }
-            Section {
-                Button {
-                    editing = Tuning(id: UUID().uuidString, name: "",
-                                     notes: tunings.selected.notes, isCustom: true)
-                } label: {
-                    Label("New custom tuning…", systemImage: "plus")
-                }
-                if tunings.selected.isCustom {
-                    Button {
-                        editing = tunings.selected
-                    } label: {
-                        Label("Edit \(tunings.selected.name)", systemImage: "pencil")
-                    }
-                    Button(role: .destructive) {
-                        tunings.delete(tunings.selected)
-                    } label: {
-                        Label("Delete \(tunings.selected.name)", systemImage: "trash")
-                    }
-                }
-            }
+        Button {
+            showPicker = true
         } label: {
             VStack(spacing: 2) {
                 HStack(spacing: 4) {
@@ -184,12 +154,14 @@ private struct TuningMenu: View {
             .padding(.vertical, 8)
             .background(.thinMaterial, in: Capsule())
         }
+        .buttonStyle(.plain)
     }
 }
 
 private struct ReadingDisplay: View {
     let reading: TunerReading?
     let tuning: Tuning
+    let isLive: Bool
 
     var body: some View {
         VStack(spacing: 16) {
@@ -205,6 +177,11 @@ private struct ReadingDisplay: View {
                     .frame(height: 44)
                     .padding(.horizontal, 32)
                 AdviceLabel(advice: reading.advice)
+                if !isLive {
+                    Text("Last note heard · pluck again to update")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             } else {
                 Image(systemName: "waveform")
                     .font(.system(size: 64))
@@ -216,6 +193,7 @@ private struct ReadingDisplay: View {
                     .foregroundStyle(.secondary)
             }
         }
+        .opacity(isLive || reading == nil ? 1 : 0.7)
         .animation(.easeOut(duration: 0.15), value: reading?.cents)
     }
 
