@@ -29,7 +29,7 @@ You need a Mac with **Xcode 16 or newer** (free from the Mac App Store) and an i
 
 1. Unzip, then double-click **Tuner.xcodeproj**.
 2. In Xcode, click **Tuner** at the top of the left sidebar → target **Tuner** → **Signing & Capabilities**. Under *Team*, choose your Apple ID (add it with *Add an Account…* if needed).
-   - If Xcode says the bundle identifier isn't available, change *Bundle Identifier* to something unique, e.g. `com.yourname.tuner`.
+   - The bundle identifier is `com.avinashkannan.fretwise`. If Xcode says it is unavailable, change *Bundle Identifier* to something unique.
 3. Plug your iPhone in with a cable. On the iPhone, turn on **Settings → Privacy & Security → Developer Mode** (it restarts the phone).
 4. In Xcode's top bar, pick your iPhone as the run destination and press **▶ Run** (⌘R).
 5. First launch only: on the iPhone go to **Settings → General → VPN & Device Management**, tap your Apple ID and **Trust**. Then open the app and allow the microphone (and the camera when you first open the Camera tab).
