@@ -27,6 +27,12 @@ final class AudioInput: ObservableObject {
     @Published private(set) var isRunning = false
     @Published private(set) var permissionDenied = false
     @Published private(set) var lastHit: DrumHit?
+    /// Lowest and highest string frequencies of the tuning being tuned. Narrows the search so
+    /// the detector can't jump to a harmonic. Leave nil for no limit.
+    var searchRange: (low: Double, high: Double)? {
+        didSet { configure() }
+    }
+
     @Published private(set) var usingAudioKit = false
     @Published var engineKind: Engine = Engine(rawValue: UserDefaults.standard.string(forKey: "pitchEngine") ?? "") ?? .builtIn {
         didSet {
@@ -57,7 +63,7 @@ final class AudioInput: ObservableObject {
     #endif
 
     private let engine = AVAudioEngine()
-    private let analysisSize = 4096
+    private var analysisSize = 8192   // guarded by `lock`; longer is steadier for low strings
     private let hopSize = 2048
 
     // Shared between the main thread and the audio thread (guarded by `lock`).
@@ -74,6 +80,10 @@ final class AudioInput: ObservableObject {
     private var hitCountdown = 0
     private var hitReadings: [Double] = []
     private var hitCounter = 0
+    private var recentMidis: [Double] = []
+    private var pendingMidi: Double?
+    private var pendingCount = 0
+    private var onsetFrames = 100
 
     // MARK: Start / stop
 
@@ -182,8 +192,15 @@ final class AudioInput: ObservableObject {
         defer { lock.unlock() }
         switch mode {
         case .strings:
-            detector = PitchDetector(threshold: 0.12, minFrequency: 30, maxFrequency: 1500)
+            var low = 30.0, high = 1500.0
+            if let range = searchRange {
+                low = max(25, range.low * 0.8)
+                high = min(1500, range.high * 1.8)
+            }
+            detector = PitchDetector(threshold: 0.12, minFrequency: low, maxFrequency: high)
+            analysisSize = 8192
         case .drums:
+            analysisSize = 4096
             // Drums are noisier, so accept less clean readings in a lower range.
             detector = PitchDetector(threshold: 0.25, minFrequency: 30, maxFrequency: 600)
         }
@@ -197,11 +214,40 @@ final class AudioInput: ObservableObject {
         guard let channel = buffer.floatChannelData?[0] else { return }
         let count = Int(buffer.frameLength)
         samples.append(contentsOf: UnsafeBufferPointer(start: channel, count: count))
-        while samples.count >= analysisSize {
-            let frame = Array(samples.prefix(analysisSize))
+        lock.lock()
+        let size = analysisSize
+        lock.unlock()
+        while samples.count >= size {
+            let frame = Array(samples.prefix(size))
             samples.removeFirst(hopSize)
             analyse(frame, sampleRate: sampleRate)
         }
+    }
+
+    /// Audio thread. Returns the median of the last few readings, or nil to keep the last value.
+    /// A reading far from the current note must repeat twice in a row before it counts as a new note.
+    private func stabilise(_ midi: Double) -> Double? {
+        if let current = median(recentMidis), abs(midi - current) > 0.7 {
+            if let pending = pendingMidi, abs(pending - midi) < 0.7 {
+                pendingCount += 1
+            } else {
+                pendingMidi = midi
+                pendingCount = 1
+            }
+            guard pendingCount >= 2 else { return nil }
+            recentMidis = []
+        }
+        pendingMidi = nil
+        pendingCount = 0
+        recentMidis.append(midi)
+        if recentMidis.count > 5 { recentMidis.removeFirst() }
+        return median(recentMidis)
+    }
+
+    private func median(_ values: [Double]) -> Double? {
+        guard !values.isEmpty else { return nil }
+        let sorted = values.sorted()
+        return sorted[sorted.count / 2]
     }
 
     private func analyse(_ frame: [Float], sampleRate: Double) {
@@ -211,6 +257,10 @@ final class AudioInput: ObservableObject {
         if pendingReset {
             smoothedMidi = nil
             hitCountdown = 0
+            recentMidis = []
+            pendingMidi = nil
+            pendingCount = 0
+            onsetFrames = 100
             pendingReset = false
         }
         lock.unlock()
@@ -219,22 +269,35 @@ final class AudioInput: ObservableObject {
         vDSP_rmsqv(frame, 1, &rms, vDSP_Length(frame.count))
         let gate: Float = mode == .drums ? 0.02 : 0.008
 
-        let reading = rms > gate ? detector.detect(frame, sampleRate: sampleRate) : nil
+        // The first moments of a pluck are messy; wait for the note to settle.
+        if rms > gate {
+            onsetFrames = previousLevel <= gate ? 0 : onsetFrames + 1
+        }
+        let settling = mode == .strings && rms > gate && onsetFrames < 2
+
+        let reading = (rms > gate && !settling) ? detector.detect(frame, sampleRate: sampleRate) : nil
 
         // Smooth small wobbles, but jump straight to a new note.
         var shown: Double?
         if let reading, reading.confidence > 0.5 {
-            let midi = NoteMath.midi(frequency: reading.frequency)
-            if let previous = smoothedMidi, abs(previous - midi) < 0.5 {
-                smoothedMidi = previous * 0.7 + midi * 0.3
-            } else {
-                smoothedMidi = midi
-            }
-            if let smoothed = smoothedMidi {
-                shown = NoteMath.frequency(midi: smoothed)
+            let raw = NoteMath.midi(frequency: reading.frequency)
+            // Strings: take the median of recent readings and ignore one-off jumps.
+            let filtered: Double? = mode == .strings ? stabilise(raw) : raw
+            if let midi = filtered {
+                if let previous = smoothedMidi, abs(previous - midi) < 0.5 {
+                    smoothedMidi = previous * 0.7 + midi * 0.3
+                } else {
+                    smoothedMidi = midi
+                }
+                if let smoothed = smoothedMidi {
+                    shown = NoteMath.frequency(midi: smoothed)
+                }
             }
         } else if rms <= gate {
             smoothedMidi = nil
+            recentMidis = []
+            pendingMidi = nil
+            pendingCount = 0
         }
 
         // Drum hits: a sudden jump in loudness, then the median pitch of the next few frames.

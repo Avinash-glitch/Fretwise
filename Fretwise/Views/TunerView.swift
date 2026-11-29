@@ -119,8 +119,13 @@ struct TunerView: View {
                 TuningPickerView()
             }
         }
-        .onAppear { audio.mode = .strings }
+        .onAppear {
+            audio.mode = .strings
+            updateSearchRange()
+        }
+        .onDisappear { audio.searchRange = nil }
         .onChange(of: tunings.selectedID) {
+            updateSearchRange()
             manualString = nil
             tunedStrings = []
             heldFrequency = nil
@@ -130,6 +135,14 @@ struct TunerView: View {
             if let frequency = audio.frequency { heldFrequency = frequency }
             trackInTune()
         }
+    }
+
+    /// Tell the detector which pitches to expect, so it ignores harmonics.
+    private func updateSearchRange() {
+        let notes = tuning.notes
+        guard let low = notes.min(), let high = notes.max() else { return }
+        audio.searchRange = (NoteMath.frequency(midi: Double(low), a4: a4),
+                             NoteMath.frequency(midi: Double(high), a4: a4))
     }
 
     /// A string counts as tuned after it has been in tune for just over half a second.
