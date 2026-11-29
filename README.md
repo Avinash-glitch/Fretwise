@@ -1,4 +1,4 @@
-# Tuner – iPhone app (v0.2)
+# Fretwise – iPhone app (v0.2)
 
 A SwiftUI app for iPhone with five tabs:
 

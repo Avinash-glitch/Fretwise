@@ -247,7 +247,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = Tuner;
+				INFOPLIST_KEY_CFBundleDisplayName = Fretwise;
 				INFOPLIST_KEY_NSCameraUsageDescription = "The camera reads which frets your fingers are on to name the chord. Nothing is recorded.";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "The tuner listens to your guitar and drums to tell you which way to tune.";
@@ -275,7 +275,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = Tuner;
+				INFOPLIST_KEY_CFBundleDisplayName = Fretwise;
 				INFOPLIST_KEY_NSCameraUsageDescription = "The camera reads which frets your fingers are on to name the chord. Nothing is recorded.";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "The tuner listens to your guitar and drums to tell you which way to tune.";
