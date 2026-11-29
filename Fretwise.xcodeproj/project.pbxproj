@@ -7,13 +7,13 @@
 	objects = {
 
 /* Begin PBXFileReference section */
-		A1B2C3D4E5F6000000000001 /* Tuner.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Tuner.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1B2C3D4E5F6000000000001 /* Fretwise.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Fretwise.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		A1B2C3D4E5F6000000000002 /* Tuner */ = {
+		A1B2C3D4E5F6000000000002 /* Fretwise */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = Tuner;
+			path = Fretwise;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -32,7 +32,7 @@
 		A1B2C3D4E5F6000000000004 = {
 			isa = PBXGroup;
 			children = (
-				A1B2C3D4E5F6000000000002 /* Tuner */,
+				A1B2C3D4E5F6000000000002 /* Fretwise */,
 				A1B2C3D4E5F6000000000005 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -40,7 +40,7 @@
 		A1B2C3D4E5F6000000000005 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				A1B2C3D4E5F6000000000001 /* Tuner.app */,
+				A1B2C3D4E5F6000000000001 /* Fretwise.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -48,9 +48,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		A1B2C3D4E5F6000000000006 /* Tuner */ = {
+		A1B2C3D4E5F6000000000006 /* Fretwise */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = A1B2C3D4E5F600000000000F /* Build configuration list for PBXNativeTarget "Tuner" */;
+			buildConfigurationList = A1B2C3D4E5F600000000000F /* Build configuration list for PBXNativeTarget "Fretwise" */;
 			buildPhases = (
 				A1B2C3D4E5F6000000000007 /* Sources */,
 				A1B2C3D4E5F6000000000003 /* Frameworks */,
@@ -61,13 +61,13 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				A1B2C3D4E5F6000000000002 /* Tuner */,
+				A1B2C3D4E5F6000000000002 /* Fretwise */,
 			);
-			name = Tuner;
+			name = Fretwise;
 			packageProductDependencies = (
 			);
-			productName = Tuner;
-			productReference = A1B2C3D4E5F6000000000001 /* Tuner.app */;
+			productName = Fretwise;
+			productReference = A1B2C3D4E5F6000000000001 /* Fretwise.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -85,7 +85,7 @@
 					};
 				};
 			};
-			buildConfigurationList = A1B2C3D4E5F600000000000C /* Build configuration list for PBXProject "Tuner" */;
+			buildConfigurationList = A1B2C3D4E5F600000000000C /* Build configuration list for PBXProject "Fretwise" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -99,7 +99,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				A1B2C3D4E5F6000000000006 /* Tuner */,
+				A1B2C3D4E5F6000000000006 /* Fretwise */,
 			);
 		};
 /* End PBXProject section */
@@ -299,7 +299,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		A1B2C3D4E5F600000000000C /* Build configuration list for PBXProject "Tuner" */ = {
+		A1B2C3D4E5F600000000000C /* Build configuration list for PBXProject "Fretwise" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				A1B2C3D4E5F600000000000A /* Debug */,
@@ -308,7 +308,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		A1B2C3D4E5F600000000000F /* Build configuration list for PBXNativeTarget "Tuner" */ = {
+		A1B2C3D4E5F600000000000F /* Build configuration list for PBXNativeTarget "Fretwise" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				A1B2C3D4E5F600000000000D /* Debug */,

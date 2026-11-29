@@ -27,8 +27,8 @@ Good to know:
 
 You need a Mac with **Xcode 16 or newer** (free from the Mac App Store) and an iPhone on **iOS 17 or newer**.
 
-1. Unzip, then double-click **Tuner.xcodeproj**.
-2. In Xcode, click **Tuner** at the top of the left sidebar → target **Tuner** → **Signing & Capabilities**. Under *Team*, choose your Apple ID (add it with *Add an Account…* if needed).
+1. Unzip, then double-click **Fretwise.xcodeproj**.
+2. In Xcode, click **Fretwise** at the top of the left sidebar → target **Fretwise** → **Signing & Capabilities**. Under *Team*, choose your Apple ID (add it with *Add an Account…* if needed).
    - The bundle identifier is `com.avinashkannan.fretwise`. If Xcode says it is unavailable, change *Bundle Identifier* to something unique.
 3. Plug your iPhone in with a cable. On the iPhone, turn on **Settings → Privacy & Security → Developer Mode** (it restarts the phone).
 4. In Xcode's top bar, pick your iPhone as the run destination and press **▶ Run** (⌘R).
@@ -45,8 +45,8 @@ This version was written without access to a Mac, so Xcode may flag a few small 
 ## How the code is organised
 
 ```
-Tuner/
-  TunerApp.swift            App entry, tabs, mic on/off per tab
+Fretwise/
+  FretwiseApp.swift           App entry, tabs, mic on/off per tab
   Audio/
     PitchDetector.swift     YIN pitch detection (Accelerate/vDSP)
     AudioInput.swift        Microphone, smoothing, drum-hit detection

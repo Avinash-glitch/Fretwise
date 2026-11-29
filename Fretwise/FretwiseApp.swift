@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct TunerApp: App {
+struct FretwiseApp: App {
     @StateObject private var audio = AudioInput()
     @StateObject private var tunings = TuningStore()
     @StateObject private var router = AppRouter()
