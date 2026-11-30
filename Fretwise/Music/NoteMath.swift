@@ -51,4 +51,44 @@ enum NoteMath {
               let octave = Int(trimmed.dropFirst(parsed.length)) else { return nil }
         return (octave + 1) * 12 + parsed.pc
     }
+
+    /// Splits "EBEF#DE", "E B E F# D E" or "E flat B" into ["E", "B", "E", "F#", "D", "E"].
+    /// Every letter A to G is a note, so a plain B is the note B. For a flat, write ♭ or the word
+    /// "flat" (E♭, E flat). A number after a note fixes its octave ("E2").
+    static func tokenizeNotes(_ text: String) -> [String] {
+        let lower = text.lowercased()
+        var tokens: [String] = []
+
+        func addAccidental(_ mark: String) {
+            guard let last = tokens.popLast(), let letter = last.first else { return }
+            tokens.append(String(letter) + mark + last.dropFirst())
+        }
+
+        var index = lower.startIndex
+        while index < lower.endIndex {
+            let rest = lower[index...]
+            let ch = lower[index]
+            if rest.hasPrefix("sharp") {
+                addAccidental("#")
+                index = lower.index(index, offsetBy: 5)
+                continue
+            }
+            if rest.hasPrefix("flat") {
+                addAccidental("b")
+                index = lower.index(index, offsetBy: 4)
+                continue
+            }
+            if ch == "#" || ch == "♯" {
+                addAccidental("#")
+            } else if ch == "♭" {
+                addAccidental("b")
+            } else if "abcdefg".contains(ch) {
+                tokens.append(String(ch).uppercased())
+            } else if ("0"..."9").contains(ch), let last = tokens.popLast() {
+                tokens.append(last + String(ch))
+            }
+            index = lower.index(after: index)
+        }
+        return tokens
+    }
 }

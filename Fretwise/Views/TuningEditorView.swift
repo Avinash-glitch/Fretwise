@@ -25,7 +25,7 @@ struct TuningEditorView: View {
                 }
 
                 Section {
-                    TextField("e.g. B E A D F# B", text: $typed)
+                    TextField("e.g. EBEF#BE or E B E F# B E", text: $typed)
                         .textInputAutocapitalization(.characters)
                         .autocorrectionDisabled()
                         .submitLabel(.done)
@@ -52,7 +52,7 @@ struct TuningEditorView: View {
                 } header: {
                     Text("Type the notes")
                 } footer: {
-                    Text("Say or type the notes, thickest string first, e.g. “E B E F sharp B E”. If one is wrong, change it in the note menus below.\n\nThickest string first, separated by spaces. Use # for sharp and b for flat (Eb, F#). Add a number to fix the octave, like B1 or E2; without one each note goes above the one before.")
+                    Text("Say or type the notes, thickest string first, e.g. “E B E F sharp B E”. Spaces are optional. Every letter A to G is a note, so B means the note B. For a flat write ♭ or the word flat (E flat). Add a number to fix the octave, like B1 or E2; without one each note goes above the one before. If one is wrong, change it in the note menus below.")
                 }
 
                 Section {
@@ -146,7 +146,7 @@ struct TuningEditorView: View {
 
     /// Reads "B E A D F# B" (or "E2 A2 …") into the strings.
     private func applyTyped() {
-        let words = typed.split(whereSeparator: { $0 == " " || $0 == "," || $0 == "-" }).map(String.init)
+        let words = NoteMath.tokenizeNotes(typed)
         guard (4...8).contains(words.count) else {
             typedProblem = "Enter between 4 and 8 notes."
             return

@@ -124,9 +124,9 @@ final class VoiceNotes: ObservableObject {
         let words = cleaned.split(whereSeparator: { !$0.isLetter }).map(String.init)
         for word in words {
             if word == "sharp" {
-                if let last = notes.popLast() { notes.append(last + "#") }
+                if let last = notes.popLast() { notes.append(last + "♯") }
             } else if word == "flat" {
-                if let last = notes.popLast() { notes.append(last + "b") }
+                if let last = notes.popLast() { notes.append(last + "♭") }
             } else if let letter = spokenLetters[word] {
                 notes.append(letter)
             } else if word.allSatisfy({ "abcdefg".contains($0) }) {
