@@ -74,3 +74,8 @@ The app has its own tracker and can also use AudioKit's. To enable AudioKit:
 4. Build. On the Tuner tab, open the sliders menu (top right) → Pitch engine → AudioKit. The line under the tuning name shows which engine is listening.
 
 Without the packages the app builds as normal and the AudioKit option stays greyed out.
+
+## Voice entry for custom tunings (one setting in Xcode)
+
+In the custom tuning editor, "Say the notes" listens and fills in the strings. Add this once:
+Fretwise target → **Info** tab → **+** → **Privacy - Speech Recognition Usage Description** → value: `Fretwise listens when you say the notes of a tuning.`

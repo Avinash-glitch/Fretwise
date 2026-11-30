@@ -7,6 +7,7 @@ struct TuningEditorView: View {
     @State private var draft: Tuning
     @State private var typed = ""
     @State private var typedProblem: String?
+    @StateObject private var voice = VoiceNotes()
 
     init(draft: Tuning) {
         _draft = State(initialValue: draft)
@@ -31,13 +32,27 @@ struct TuningEditorView: View {
                         .onSubmit(applyTyped)
                     Button("Use these notes", action: applyTyped)
                         .disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty)
+                    Button {
+                        voice.isListening ? voice.stop() : voice.start()
+                    } label: {
+                        Label(voice.isListening ? "Stop listening" : "Say the notes",
+                              systemImage: voice.isListening ? "stop.circle.fill" : "mic.fill")
+                    }
+                    if voice.isListening || !voice.heard.isEmpty {
+                        Text("Heard: \(voice.heard.isEmpty ? "…" : voice.heard)")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                    if let problem = voice.problem {
+                        Text(problem).font(.footnote).foregroundStyle(.red)
+                    }
                     if let typedProblem {
                         Text(typedProblem).font(.footnote).foregroundStyle(.red)
                     }
                 } header: {
                     Text("Type the notes")
                 } footer: {
-                    Text("Thickest string first, separated by spaces. Use # for sharp and b for flat (Eb, F#). Add a number to fix the octave, like B1 or E2; without one each note goes above the one before.")
+                    Text("Say or type the notes, thickest string first, e.g. “E B E F sharp B E”. If one is wrong, change it in the note menus below.\n\nThickest string first, separated by spaces. Use # for sharp and b for flat (Eb, F#). Add a number to fix the octave, like B1 or E2; without one each note goes above the one before.")
                 }
 
                 Section {
@@ -80,6 +95,11 @@ struct TuningEditorView: View {
                     Text("Pick each note and its octave. Strings tuned well above their normal pitch can snap.")
                 }
             }
+            .onAppear {
+                voice.onNotes = { notes in typed = notes.joined(separator: " ") }
+                voice.onFinish = { applyTyped() }
+            }
+            .onDisappear { voice.stop() }
             .navigationTitle(draft.name.isEmpty ? "New tuning" : draft.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
