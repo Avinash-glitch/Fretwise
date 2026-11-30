@@ -24,7 +24,9 @@ struct CameraChordView: View {
                 GeometryReader { geo in
                     let rect = videoRect(in: geo.size)
                     ZStack {
-                        CameraPreview(session: camera.session, status: camera.status, rotation: camera.rotation)
+                        CameraPreview(session: camera.session, status: camera.status, angle: camera.angle) { layer in
+                            camera.attach(previewLayer: layer)
+                        }
                         Canvas { context, _ in
                             draw(in: context, rect: rect)
                         }

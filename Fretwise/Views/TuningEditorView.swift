@@ -5,6 +5,8 @@ struct TuningEditorView: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var tunings: TuningStore
     @State private var draft: Tuning
+    @State private var typed = ""
+    @State private var typedProblem: String?
 
     init(draft: Tuning) {
         _draft = State(initialValue: draft)
@@ -22,6 +24,23 @@ struct TuningEditorView: View {
                 }
 
                 Section {
+                    TextField("e.g. B E A D F# B", text: $typed)
+                        .textInputAutocapitalization(.characters)
+                        .autocorrectionDisabled()
+                        .submitLabel(.done)
+                        .onSubmit(applyTyped)
+                    Button("Use these notes", action: applyTyped)
+                        .disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty)
+                    if let typedProblem {
+                        Text(typedProblem).font(.footnote).foregroundStyle(.red)
+                    }
+                } header: {
+                    Text("Type the notes")
+                } footer: {
+                    Text("Thickest string first, separated by spaces. Use # for sharp and b for flat (Eb, F#). Add a number to fix the octave, like B1 or E2; without one each note goes above the one before.")
+                }
+
+                Section {
                     HStack {
                         Button("Down a semitone") { shift(-1) }
                         Spacer()
@@ -36,20 +55,29 @@ struct TuningEditorView: View {
 
                 Section {
                     ForEach(0..<draft.notes.count, id: \.self) { index in
-                        Stepper(value: note(at: index), in: 16...76) {
-                            HStack {
-                                Text("String \(draft.stringNumber(index: index))")
-                                Spacer()
-                                Text(NoteMath.name(midi: safeNote(index)))
-                                    .font(.body.monospaced())
-                                    .foregroundStyle(.secondary)
+                        HStack {
+                            Text("String \(draft.stringNumber(index: index))")
+                            Spacer()
+                            Picker("Note", selection: pitchClass(at: index)) {
+                                ForEach(0..<12, id: \.self) { pc in
+                                    Text(NoteMath.pcName(pc, flats: false)).tag(pc)
+                                }
                             }
+                            .labelsHidden()
+                            .pickerStyle(.menu)
+                            Picker("Octave", selection: octave(at: index)) {
+                                ForEach(0...5, id: \.self) { octave in
+                                    Text("\(octave)").tag(octave)
+                                }
+                            }
+                            .labelsHidden()
+                            .pickerStyle(.menu)
                         }
                     }
                 } header: {
                     Text("Notes, thickest string first")
                 } footer: {
-                    Text("Each tap is one semitone. Strings tuned well above their normal pitch can snap.")
+                    Text("Pick each note and its octave. Strings tuned well above their normal pitch can snap.")
                 }
             }
             .navigationTitle(draft.name.isEmpty ? "New tuning" : draft.name)
@@ -72,6 +100,65 @@ struct TuningEditorView: View {
                 }
             }
         }
+    }
+
+    private func pitchClass(at index: Int) -> Binding<Int> {
+        Binding(
+            get: { NoteMath.pitchClass(safeNote(index)) },
+            set: { newPC in
+                guard draft.notes.indices.contains(index) else { return }
+                let octaveStart = (safeNote(index) / 12) * 12
+                draft.notes[index] = min(76, max(16, octaveStart + newPC))
+            }
+        )
+    }
+
+    private func octave(at index: Int) -> Binding<Int> {
+        Binding(
+            get: { max(0, min(5, safeNote(index) / 12 - 1)) },
+            set: { newOctave in
+                guard draft.notes.indices.contains(index) else { return }
+                let pc = NoteMath.pitchClass(safeNote(index))
+                draft.notes[index] = min(76, max(16, (newOctave + 1) * 12 + pc))
+            }
+        )
+    }
+
+    /// Reads "B E A D F# B" (or "E2 A2 …") into the strings.
+    private func applyTyped() {
+        let words = typed.split(whereSeparator: { $0 == " " || $0 == "," || $0 == "-" }).map(String.init)
+        guard (4...8).contains(words.count) else {
+            typedProblem = "Enter between 4 and 8 notes."
+            return
+        }
+        var result: [Int] = []
+        for word in words {
+            if let exact = NoteMath.parseNote(word) {
+                result.append(exact)
+            } else if let parsed = NoteMath.parsePitchClassPrefix(Substring(word)), parsed.length == word.count {
+                if let previous = result.last {
+                    // The nearest matching note above the previous string.
+                    var step = (parsed.pc - NoteMath.pitchClass(previous) + 12) % 12
+                    if step == 0 { step = 12 }
+                    result.append(previous + step)
+                } else {
+                    // First string: somewhere from A1 up to G#2, where guitar bass strings live.
+                    var note = 33 + (parsed.pc - NoteMath.pitchClass(33) + 12) % 12
+                    if note > 44 { note -= 12 }
+                    result.append(note)
+                }
+            } else {
+                typedProblem = "Couldn't read “\(word)”."
+                return
+            }
+        }
+        guard result.allSatisfy({ (16...76).contains($0) }) else {
+            typedProblem = "One of those notes is out of range."
+            return
+        }
+        draft.notes = result
+        typedProblem = nil
+        typed = ""
     }
 
     private func shift(_ amount: Int) {

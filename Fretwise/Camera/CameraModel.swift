@@ -13,8 +13,13 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
     @Published private(set) var hands: [HandJoints] = []
     @Published private(set) var imageSize = CGSize(width: 720, height: 1280)
     @Published private(set) var status: Status = .idle
-    /// Picture rotation in degrees (0, 90, 180 or 270). Tap the rotate button if the picture is turned.
-    @Published private(set) var rotation: Double = CameraModel.storedRotation
+    /// The angle iOS says gives an upright picture for how the phone is held right now.
+    @Published private(set) var autoAngle: Double = 90
+    /// Extra quarter turns from the rotate button, for when the automatic angle isn't right.
+    @Published private(set) var offset: Int = UserDefaults.standard.integer(forKey: "cameraRotationOffset")
+
+    /// What the preview and the hand tracking actually use.
+    var angle: Double { (autoAngle + Double(offset)).truncatingRemainder(dividingBy: 360) }
 
     let session = AVCaptureSession()
     private let sessionQueue = DispatchQueue(label: "camera.session")
@@ -25,6 +30,10 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
         return request
     }()
     private var videoOutput: AVCaptureVideoDataOutput?
+    private var captureDevice: AVCaptureDevice?
+    private weak var previewLayer: AVCaptureVideoPreviewLayer?
+    private var coordinator: AVCaptureDevice.RotationCoordinator?
+    private var angleObservation: NSKeyValueObservation?
     private var configured = false
     private var frameCount = 0
 
@@ -44,21 +53,43 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
         }
     }
 
-    private static let rotationKey = "cameraRotation"
-    private static var storedRotation: Double {
-        // 270 is upright for a front camera held in portrait on current iPhones.
-        Double(UserDefaults.standard.object(forKey: rotationKey) as? Int ?? 270)
+    /// Turns the picture a quarter turn on top of the automatic angle.
+    func rotate() {
+        offset = (offset + 90) % 360
+        UserDefaults.standard.set(offset, forKey: "cameraRotationOffset")
+        applyAngle()
     }
 
-    /// Turns the picture a quarter turn. Preview and hand tracking turn together.
-    func rotate() {
-        let next = (Int(rotation) + 90) % 360
-        UserDefaults.standard.set(next, forKey: CameraModel.rotationKey)
-        rotation = Double(next)
+    /// The preview view hands over its layer so iOS can work out the upright angle.
+    func attach(previewLayer layer: AVCaptureVideoPreviewLayer) {
+        previewLayer = layer
+        bindCoordinator()
+    }
+
+    private func bindCoordinator() {
+        guard coordinator == nil, let device = captureDevice, let layer = previewLayer else { return }
+        let coordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: layer)
+        self.coordinator = coordinator
+        angleObservation = coordinator.observe(\.videoRotationAngleForHorizonLevelPreview,
+                                              options: [.initial, .new]) { [weak self] coordinator, _ in
+            let value = Double(coordinator.videoRotationAngleForHorizonLevelPreview)
+            DispatchQueue.main.async {
+                self?.autoAngle = value
+                self?.applyAngle()
+            }
+        }
+    }
+
+    /// Sets the same angle on the preview and on the frames the hand tracker sees.
+    private func applyAngle() {
+        let value = CGFloat(angle)
+        if let connection = previewLayer?.connection, connection.isVideoRotationAngleSupported(value) {
+            connection.videoRotationAngle = value
+        }
         sessionQueue.async { [weak self] in
-            guard let self, let connection = self.videoOutput?.connection(with: .video),
-                  connection.isVideoRotationAngleSupported(CGFloat(next)) else { return }
-            connection.videoRotationAngle = CGFloat(next)
+            guard let connection = self?.videoOutput?.connection(with: .video),
+                  connection.isVideoRotationAngleSupported(value) else { return }
+            connection.videoRotationAngle = value
         }
     }
 
@@ -81,7 +112,11 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
                 return
             }
             if !self.session.isRunning { self.session.startRunning() }
-            DispatchQueue.main.async { self.status = .running }
+            DispatchQueue.main.async {
+                self.status = .running
+                self.bindCoordinator()
+                self.applyAngle()
+            }
         }
     }
 
@@ -97,6 +132,7 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
               let input = try? AVCaptureDeviceInput(device: device),
               session.canAddInput(input) else { return false }
         session.addInput(input)
+        captureDevice = device
 
         let output = AVCaptureVideoDataOutput()
         output.alwaysDiscardsLateVideoFrames = true
@@ -110,9 +146,9 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
 
         // Upright and mirrored, so the frames match what you see on screen.
         if let connection = output.connection(with: .video) {
-            let angle = CGFloat(CameraModel.storedRotation)
-            if connection.isVideoRotationAngleSupported(angle) {
-                connection.videoRotationAngle = angle
+            let value = CGFloat(90)
+            if connection.isVideoRotationAngleSupported(value) {
+                connection.videoRotationAngle = value
             }
             if connection.isVideoMirroringSupported {
                 connection.automaticallyAdjustsVideoMirroring = false
@@ -162,7 +198,8 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureVideoDataOutputSam
 struct CameraPreview: UIViewRepresentable {
     let session: AVCaptureSession
     let status: CameraModel.Status
-    let rotation: Double
+    let angle: Double
+    let onLayer: (AVCaptureVideoPreviewLayer) -> Void
 
     final class PreviewView: UIView {
         override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
@@ -177,15 +214,16 @@ struct CameraPreview: UIViewRepresentable {
         view.backgroundColor = .black
         view.previewLayer.session = session
         view.previewLayer.videoGravity = .resizeAspect
+        onLayer(view.previewLayer)
         return view
     }
 
     func updateUIView(_ view: PreviewView, context: Context) {
         // The connection only exists once the session is set up, so check on every update.
         if let connection = view.previewLayer.connection,
-           connection.isVideoRotationAngleSupported(CGFloat(rotation)),
-           connection.videoRotationAngle != CGFloat(rotation) {
-            connection.videoRotationAngle = CGFloat(rotation)
+           connection.isVideoRotationAngleSupported(CGFloat(angle)),
+           connection.videoRotationAngle != CGFloat(angle) {
+            connection.videoRotationAngle = CGFloat(angle)
         }
     }
 }
